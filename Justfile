@@ -81,7 +81,7 @@ security-deps:
     osv-scanner scan source --recursive .
 
 security-fs:
-    trivy filesystem --exit-code 1 --severity CRITICAL,HIGH \
+    trivy filesystem --config trivy.yaml --exit-code 1 --severity CRITICAL,HIGH \
         --skip-dirs node_modules --quiet .
 
 # Run automated tests for repository scripts.

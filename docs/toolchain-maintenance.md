@@ -69,6 +69,17 @@ automatic merging is disabled.
 No task reports success without performing its checks.
 The same entry points run in CI.
 
+The local filesystem scan and CI image scan use the
+repository's `trivy.yaml`: the vulnerability database
+comes from GHCR first, with public ECR as an alternative,
+and acquisition has a 15-minute timeout. Trivy falls
+back for supported transient errors, such as HTTP 429
+or 5xx, but not every connection failure. Trivy updates
+the database normally and fails the scan if it cannot
+acquire a usable database. Both scans fail on HIGH or
+CRITICAL findings, including unfixed vulnerabilities.
+Anonymous Trivy telemetry is disabled.
+
 ## Building the image
 
 Docker is intentionally unavailable inside the

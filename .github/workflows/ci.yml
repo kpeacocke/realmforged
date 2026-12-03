@@ -220,9 +220,9 @@ jobs:
       - name: Vulnerability scan of development image
         run: |
           trivy image \
+            --config trivy.yaml \
             --exit-code 1 \
             --severity CRITICAL,HIGH \
-            --ignore-unfixed \
             realmforged-dev:ci
       - name: Generate SPDX SBOM for development image
         env:
