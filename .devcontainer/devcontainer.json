@@ -1,0 +1,43 @@
+{
+  "name": "Realmforged Development",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "remoteUser": "developer",
+  "containerUser": "developer",
+  "updateRemoteUserUID": false,
+  "privileged": false,
+  "init": true,
+  "capAdd": [],
+  "securityOpt": [
+    "no-new-privileges:true"
+  ],
+  "runArgs": [
+    "--cap-drop=ALL",
+    "--pids-limit=512"
+  ],
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/realmforged,type=bind",
+  "workspaceFolder": "/workspaces/realmforged",
+  "forwardPorts": [],
+  "containerEnv": {
+    "GIT_TERMINAL_PROMPT": "0",
+    "GH_PROMPT_DISABLED": "1"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "GitHub.vscode-pull-request-github",
+        "github.vscode-github-actions",
+        "redhat.vscode-yaml",
+        "timonwong.shellcheck"
+      ],
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash",
+        "git.autofetch": false,
+        "remote.autoForwardPorts": false
+      }
+    }
+  },
+  "postAttachCommand": "bash .devcontainer/scripts/verify-environment.sh"
+}
