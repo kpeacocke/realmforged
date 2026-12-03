@@ -70,3 +70,16 @@ These require independent verification.
 Cross-platform compatibility must be tested.
 OS package locking, SBOM generation and image
 signing remain outstanding implementation controls.
+
+## Credential management
+
+- Avoid additional personal access tokens.
+- Use host SSH agent forwarding for Git authentication
+  and cryptographic commit signing.
+- Keep private keys on their originating workstation.
+- Use the existing browser session for GitHub management.
+- Keep privileged GitHub CLI authentication on the host.
+- Use short-lived workload credentials in CI.
+- Never expose production credentials to development.
+- Treat forwarded SSH agents as privileged resources.
+- Require human approval for signing and publishing.
