@@ -6,7 +6,7 @@
   },
   "remoteUser": "developer",
   "containerUser": "developer",
-  "updateRemoteUserUID": false,
+  "updateRemoteUserUID": true,
   "privileged": false,
   "init": true,
   "capAdd": [],
