@@ -1,0 +1,11 @@
+# Default ownership
+* @kpeacocke
+
+# Security-sensitive paths
+/.github/ @kpeacocke
+/.devcontainer/ @kpeacocke
+/security/ @kpeacocke
+/infrastructure/ @kpeacocke
+/AGENTS.md @kpeacocke
+/SECURITY.md @kpeacocke
+/LICENSE @kpeacocke

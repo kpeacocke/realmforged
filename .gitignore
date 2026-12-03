@@ -1,0 +1,34 @@
+# Operating systems
+.DS_Store
+Thumbs.db
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+id_rsa*
+id_ed25519*
+realmforged_signing*
+
+# Build and development
+node_modules/
+dist/
+build/
+coverage/
+.cache/
+*.log
+
+# Test output
+playwright-report/
+test-results/
+
+# Private data
+.local/
+private/
+army-exports/
+security-evidence-private/
