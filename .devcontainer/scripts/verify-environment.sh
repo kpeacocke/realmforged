@@ -63,7 +63,7 @@ fi
 
 if [[ -d "$HOME/.ssh" ]] &&
    grep -rIlE \
-     'BEGIN (OPENSSH|RSA|EC|DSA|ENCRYPTED )?PRIVATE KEY' \
+     'BEGIN ((OPENSSH|RSA|EC|DSA|ENCRYPTED) )?PRIVATE KEY' \
      "$HOME/.ssh" 2>/dev/null | grep . >/dev/null; then
     fail "Private SSH key material detected"
 else
