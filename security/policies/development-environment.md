@@ -53,8 +53,25 @@ Human approval is required for privileged operations.
 Base images must be pinned by digest.
 Additional tools must be version-pinned and verified.
 
+Independently downloaded tools are governed by the
+toolchain lockfile and the
+[software sourcing policy](software-sourcing.md).
+
 Extensions must be explicitly approved.
 Build warnings must be resolved.
+
+## Container architecture
+
+The image is built in stages: tools are downloaded
+and verified against
+`.devcontainer/toolchain.lock.json` in an acquisition
+stage; only verified binaries reach the final image.
+Download archives and acquisition state never do.
+
+On Linux hosts, workspace file ownership is handled
+by the Dev Containers `updateRemoteUserUID` mechanism
+at container creation. Privileged containers are
+never used for compatibility fixes.
 
 ## Verification limitations
 
@@ -62,14 +79,26 @@ Container isolation does not guarantee protection
 from compromised development processes.
 
 SSH agent forwarding permits signing and
-authentication requests from accessible processes.
+authentication requests from accessible processes,
+including unsandboxed agents running in the
+container. This is a documented residual risk;
+human approval remains required for signing,
+pushing, merging and repository administration.
 
 VS Code may expose host credential integrations.
 These require independent verification.
 
 Cross-platform compatibility must be tested.
-OS package locking, SBOM generation and image
-signing remain outstanding implementation controls.
+
+SBOM generation and vulnerability scanning for the
+development image run in CI. Image signing and
+provenance attestation are defined in the
+[CI security architecture](ci-security.md) and
+activate with the publishing milestone. Debian
+packages are installed from the signed stable
+repository at build time and are not individually
+version-locked; the pinned base digest and rebuild
+cadence bound this exposure.
 
 ## Credential management
 

@@ -10,13 +10,8 @@
   "privileged": false,
   "init": true,
   "capAdd": [],
-  "securityOpt": [
-    "no-new-privileges:true"
-  ],
-  "runArgs": [
-    "--cap-drop=ALL",
-    "--pids-limit=512"
-  ],
+  "securityOpt": ["no-new-privileges:true"],
+  "runArgs": ["--cap-drop=ALL", "--pids-limit=512"],
   "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/realmforged,type=bind",
   "workspaceFolder": "/workspaces/realmforged",
   "forwardPorts": [],
@@ -27,10 +22,13 @@
   "customizations": {
     "vscode": {
       "extensions": [
+        "GitHub.copilot-chat",
         "GitHub.vscode-pull-request-github",
         "github.vscode-github-actions",
         "redhat.vscode-yaml",
-        "timonwong.shellcheck"
+        "timonwong.shellcheck",
+        "EditorConfig.EditorConfig",
+        "DavidAnson.vscode-markdownlint"
       ],
       "settings": {
         "terminal.integrated.defaultProfile.linux": "bash",

@@ -1,0 +1,424 @@
+{
+  "$schema": "./toolchain.schema.json",
+  "schemaVersion": 1,
+  "metadata": {
+    "updated": "2026-12-03",
+    "policy": "security/policies/software-sourcing.md",
+    "notes": "Versions, URLs and digests resolved from official upstream release channels. Digests marked upstream-checksum-file were copied from upstream checksum manifests. Digests marked maintainer-recorded were computed from artifacts fetched over TLS from the official origin and cross-checked against GitHub artifact attestations. Updates are proposed by .devcontainer/scripts/update-toolchain.sh and must be reviewed by a maintainer."
+  },
+  "baseImage": {
+    "reference": "docker.io/library/debian",
+    "digest": "sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+    "description": "Debian 13 (trixie) slim, pinned by digest. Operating system utilities and mature foundational tools are installed from Debian's signed package repositories."
+  },
+  "tools": [
+    {
+      "name": "gh",
+      "displayName": "GitHub CLI",
+      "version": "2.106.0",
+      "source": {
+        "type": "github-release",
+        "origin": "cli/cli",
+        "tag": "v2.106.0"
+      },
+      "license": "MIT",
+      "install": { "method": "tarball-bin" },
+      "verification": {
+        "checksumSource": "upstream-checksum-file",
+        "checksumFile": "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_checksums.txt",
+        "publisherAuthentication": "github-attestation"
+      },
+      "versionCommand": "gh --version",
+      "versionPattern": "gh version 2\\.106\\.0",
+      "artifacts": {
+        "amd64": {
+          "url": "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_linux_amd64.tar.gz",
+          "filename": "gh_2.106.0_linux_amd64.tar.gz",
+          "sha256": "a476449fa9625413c54a3734eded62e9e480e49f421ff08e7f3b3879c059a033",
+          "binPath": "gh_2.106.0_linux_amd64/bin/gh"
+        },
+        "arm64": {
+          "url": "https://github.com/cli/cli/releases/download/v2.106.0/gh_2.106.0_linux_arm64.tar.gz",
+          "filename": "gh_2.106.0_linux_arm64.tar.gz",
+          "sha256": "5e8a0c51e1a8345f36bd0b8bb88604b6a5388df16f3ab3e3b9b6d794fa223a67",
+          "binPath": "gh_2.106.0_linux_arm64/bin/gh"
+        }
+      }
+    },
+    {
+      "name": "node",
+      "displayName": "Node.js (24 LTS Krypton)",
+      "version": "24.23.0",
+      "source": {
+        "type": "upstream-dist",
+        "origin": "https://nodejs.org/dist/v24.23.0/"
+      },
+      "license": "MIT (Node.js licence, with bundled third-party components)",
+      "install": {
+        "method": "tarball-tree",
+        "stripComponents": 1,
+        "treeDir": "nodejs",
+        "symlinks": [
+          { "link": "bin/node", "target": "lib/nodejs/bin/node" },
+          { "link": "bin/npm", "target": "lib/nodejs/bin/npm" },
+          { "link": "bin/npx", "target": "lib/nodejs/bin/npx" }
+        ]
+      },
+      "verification": {
+        "checksumSource": "upstream-checksum-file",
+        "checksumFile": "https://nodejs.org/dist/v24.23.0/SHASUMS256.txt",
+        "publisherAuthentication": "gpg-signed-checksums",
+        "notes": "SHASUMS256.txt is GPG-signed by a Node.js release signer (SHASUMS256.txt.asc, keys published at https://github.com/nodejs/release-keys). Signature verification is performed when the lockfile is updated."
+      },
+      "versionCommand": "node --version",
+      "versionPattern": "^v24\\.23\\.0",
+      "artifacts": {
+        "amd64": {
+          "url": "https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-x64.tar.xz",
+          "filename": "node-v24.23.0-linux-x64.tar.xz",
+          "sha256": "2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369"
+        },
+        "arm64": {
+          "url": "https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-arm64.tar.xz",
+          "filename": "node-v24.23.0-linux-arm64.tar.xz",
+          "sha256": "2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b"
+        }
+      }
+    },
+    {
+      "name": "pnpm",
+      "displayName": "pnpm",
+      "version": "12.26.0",
+      "source": {
+        "type": "github-release",
+        "origin": "pnpm/pnpm",
+        "tag": "v12.26.0"
+      },
+      "license": "MIT",
+      "install": {
+        "method": "tarball-tree",
+        "stripComponents": 0,
+        "treeDir": "pnpm",
+        "symlinks": [{ "link": "bin/pnpm", "target": "lib/pnpm/pnpm" }]
+      },
+      "verification": {
+        "checksumSource": "maintainer-recorded",
+        "publisherAuthentication": "github-attestation",
+        "notes": "pnpm publishes no checksum manifest on GitHub releases. Digests were computed from artifacts fetched over TLS from the official release and matched against GitHub artifact attestations for pnpm/pnpm."
+      },
+      "versionCommand": "pnpm --version",
+      "versionPattern": "^12\\.26\\.0",
+      "artifacts": {
+        "amd64": {
+          "url": "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-linux-x64.tar.gz",
+          "filename": "pnpm-linux-x64.tar.gz",
+          "sha256": "1b27412c9d86763b5722a6e563c34f894e9ddcfa8f613d8778a476633b4e4402"
+        },
+        "arm64": {
+          "url": "https://github.com/pnpm/pnpm/releases/download/v12.26.0/pnpm-linux-arm64.tar.gz",
+          "filename": "pnpm-linux-arm64.tar.gz",
+          "sha256": "321767eb7939c3d09577fed77d1c0c1b0802b690000f301382ea0b9297e01c2e"
+        }
+      }
+    },
+    {
+      "name": "just",
+      "displayName": "Just command runner",
+      "version": "1.59.0",
+      "source": {
+        "type": "github-release",
+        "origin": "casey/just",
+        "tag": "1.59.0"
+      },
+      "license": "CC0-1.0",
+      "install": { "method": "tarball-bin" },
+      "verification": {
+        "checksumSource": "upstream-checksum-file",
+        "checksumFile": "https://github.com/casey/just/releases/download/1.59.0/SHA256SUMS",
+        "publisherAuthentication": "none",
+        "notes": "Upstream publishes a SHA256SUMS manifest but no signature or attestation for these artifacts."
+      },
+      "versionCommand": "just --version",
+      "versionPattern": "just 1\\.59\\.0",
+      "artifacts": {
+        "amd64": {
+          "url": "https://github.com/casey/just/releases/download/1.59.0/just-1.59.0-x86_64-unknown-linux-musl.tar.gz",
+          "filename": "just-1.59.0-x86_64-unknown-linux-musl.tar.gz",
+          "sha256": "409044617b6f06517c1035e55ca38c8c856ff8b650e41bc2aa1ef82d5903a23e",
+          "binPath": "just"
+        },
+        "arm64": {
+          "url": "https://github.com/casey/just/releases/download/1.59.0/just-1.59.0-aarch64-unknown-linux-musl.tar.gz",
+          "filename": "just-1.59.0-aarch64-unknown-linux-musl.tar.gz",
+          "sha256": "23871b1702bfd550fb5f901778fd4290ecf2ee034a45a889fbe96d89b188086d",
+          "binPath": "just"
+        }
+      }
+    },
+    {
+      "name": "gitleaks",
+      "displayName": "Gitleaks",
+      "version": "8.30.1",
+      "source": {
+        "type": "github-release",
+        "origin": "gitleaks/gitleaks",
+        "tag": "v8.30.1"
+      },
+      "license": "MIT",
+      "install": { "method": "tarball-bin" },
+      "verification": {
+        "checksumSource": "upstream-checksum-file",
+        "checksumFile": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_checksums.txt",
+        "publisherAuthentication": "none",
+        "notes": "Upstream publishes a checksum manifest but no signature or attestation for these artifacts."
+      },
+      "versionCommand": "gitleaks version",
+      "versionPattern": "8\\.30\\.1",
+      "artifacts": {
+        "amd64": {
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz",
+          "filename": "gitleaks_8.30.1_linux_x64.tar.gz",
+          "sha256": "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb",
+          "binPath": "gitleaks"
+        },
+        "arm64": {
+          "url": "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_arm64.tar.gz",
+          "filename": "gitleaks_8.30.1_linux_arm64.tar.gz",
+          "sha256": "e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080",
+          "binPath": "gitleaks"
+        }
+      }
+    },
+    {
+      "name": "zizmor",
+      "displayName": "Zizmor GitHub Actions auditor",
+      "version": "1.33.1",
+      "source": {
+        "type": "github-release",
+        "origin": "zizmorcore/zizmor",
+        "tag": "v1.33.1"
+      },
+      "license": "MIT",
+      "install": { "method": "tarball-bin" },
+      "verification": {
+        "checksumSource": "maintainer-recorded",
+        "publisherAuthentication": "github-attestation",
+        "notes": "zizmor publishes no checksum manifest on GitHub releases. Digests were computed from artifacts fetched over TLS from the official release and matched against GitHub artifact attestations for zizmorcore/zizmor."
+      },
+      "versionCommand": "zizmor --version",
+      "versionPattern": "zizmor 1\\.33\\.1",
+      "artifacts": {
+        "amd64": {
+          "url": "https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-x86_64-unknown-linux-gnu.tar.gz",
+          "filename": "zizmor-x86_64-unknown-linux-gnu.tar.gz",
+          "sha256": "3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43",
+          "binPath": "zizmor"
+        },
+        "arm64": {
+          "url": "https://github.com/zizmorcore/zizmor/releases/download/v1.33.1/zizmor-aarch64-unknown-linux-gnu.tar.gz",
+          "filename": "zizmor-aarch64-unknown-linux-gnu.tar.gz",
+          "sha256": "aa487c792a7cbbe86e4f8dccd3b66de33b3b51813c090aaa0842d7ea08a3fc35",
+          "binPath": "zizmor"
+        }
+      }
+    },
+    {
+      "name": "actionlint",
+      "displayName": "actionlint",
+      "version": "1.7.12",
+      "source": {
+        "type": "github-release",
+        "origin": "rhysd/actionlint",
+        "tag": "v1.7.12"
+      },
+      "license": "MIT",
+      "install": { "method": "tarball-bin" },
+      "verification": {
+        "checksumSource": "upstream-checksum-file",
+        "checksumFile": "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_checksums.txt",
+        "publisherAuthentication": "github-attestation"
+      },
+      "versionCommand": "actionlint --version",
+      "versionPattern": "^1\\.7\\.12",
+      "artifacts": {
+        "amd64": {
+          "url": "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz",
+          "filename": "actionlint_1.7.12_linux_amd64.tar.gz",
+          "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
+          "binPath": "actionlint"
+        },
+        "arm64": {
+          "url": "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_arm64.tar.gz",
+          "filename": "actionlint_1.7.12_linux_arm64.tar.gz",
+          "sha256": "325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6",
+          "binPath": "actionlint"
+        }
+      }
+    },
+    {
+      "name": "osv-scanner",
+      "displayName": "OSV-Scanner",
+      "version": "2.7.1",
+      "source": {
+        "type": "github-release",
+        "origin": "google/osv-scanner",
+        "tag": "v2.7.1"
+      },
+      "license": "Apache-2.0",
+      "install": { "method": "binary" },
+      "verification": {
+        "checksumSource": "upstream-checksum-file",
+        "checksumFile": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_SHA256SUMS",
+        "publisherAuthentication": "slsa-provenance",
+        "notes": "Release includes SLSA provenance (multiple.intoto.jsonl) generated by the slsa-framework generator, verified when the lockfile is updated."
+      },
+      "versionCommand": "osv-scanner --version",
+      "versionPattern": "2\\.7\\.1",
+      "artifacts": {
+        "amd64": {
+          "url": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64",
+          "filename": "osv-scanner_linux_amd64",
+          "sha256": "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8"
+        },
+        "arm64": {
+          "url": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_arm64",
+          "filename": "osv-scanner_linux_arm64",
+          "sha256": "983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81"
+        }
+      }
+    },
+    {
+      "name": "trivy",
+      "displayName": "Trivy",
+      "version": "0.77.0",
+      "source": {
+        "type": "github-release",
+        "origin": "aquasecurity/trivy",
+        "tag": "v0.77.0"
+      },
+      "license": "Apache-2.0",
+      "install": { "method": "tarball-bin" },
+      "verification": {
+        "checksumSource": "upstream-checksum-file",
+        "checksumFile": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_checksums.txt",
+        "publisherAuthentication": "sigstore-bundle",
+        "notes": "Checksum manifest is signed with a Sigstore bundle (trivy_0.77.0_checksums.txt.sigstore.json), verified when the lockfile is updated."
+      },
+      "versionCommand": "trivy --version",
+      "versionPattern": "Version: 0\\.77\\.0",
+      "artifacts": {
+        "amd64": {
+          "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz",
+          "filename": "trivy_0.77.0_Linux-64bit.tar.gz",
+          "sha256": "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6",
+          "binPath": "trivy"
+        },
+        "arm64": {
+          "url": "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-ARM64.tar.gz",
+          "filename": "trivy_0.77.0_Linux-ARM64.tar.gz",
+          "sha256": "fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595",
+          "binPath": "trivy"
+        }
+      }
+    },
+    {
+      "name": "syft",
+      "displayName": "Syft SBOM generator",
+      "version": "1.57.2",
+      "source": {
+        "type": "github-release",
+        "origin": "anchore/syft",
+        "tag": "v1.57.2"
+      },
+      "license": "Apache-2.0",
+      "install": { "method": "tarball-bin" },
+      "verification": {
+        "checksumSource": "upstream-checksum-file",
+        "checksumFile": "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_checksums.txt",
+        "publisherAuthentication": "sigstore-bundle",
+        "notes": "Checksum manifest is signed with a Sigstore bundle (syft_1.57.2_checksums.txt.sigstore.json), verified when the lockfile is updated."
+      },
+      "versionCommand": "syft version",
+      "versionPattern": "1\\.57\\.2",
+      "artifacts": {
+        "amd64": {
+          "url": "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz",
+          "filename": "syft_1.57.2_linux_amd64.tar.gz",
+          "sha256": "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b",
+          "binPath": "syft"
+        },
+        "arm64": {
+          "url": "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_arm64.tar.gz",
+          "filename": "syft_1.57.2_linux_arm64.tar.gz",
+          "sha256": "8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6",
+          "binPath": "syft"
+        }
+      }
+    },
+    {
+      "name": "cosign",
+      "displayName": "Cosign",
+      "version": "3.1.6",
+      "source": {
+        "type": "github-release",
+        "origin": "sigstore/cosign",
+        "tag": "v3.1.6"
+      },
+      "license": "Apache-2.0",
+      "install": { "method": "binary" },
+      "verification": {
+        "checksumSource": "upstream-checksum-file",
+        "checksumFile": "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign_checksums.txt",
+        "publisherAuthentication": "sigstore-bundle",
+        "notes": "Each artifact and the checksum manifest carry Sigstore bundles (*.sigstore.json), verified when the lockfile is updated."
+      },
+      "versionCommand": "cosign version",
+      "versionPattern": "v?3\\.1\\.6",
+      "artifacts": {
+        "amd64": {
+          "url": "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64",
+          "filename": "cosign-linux-amd64",
+          "sha256": "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6"
+        },
+        "arm64": {
+          "url": "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-arm64",
+          "filename": "cosign-linux-arm64",
+          "sha256": "bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334"
+        }
+      }
+    },
+    {
+      "name": "conftest",
+      "displayName": "Conftest",
+      "version": "0.71.1",
+      "source": {
+        "type": "github-release",
+        "origin": "open-policy-agent/conftest",
+        "tag": "v0.71.1"
+      },
+      "license": "Apache-2.0",
+      "install": { "method": "tarball-bin" },
+      "verification": {
+        "checksumSource": "upstream-checksum-file",
+        "checksumFile": "https://github.com/open-policy-agent/conftest/releases/download/v0.71.1/checksums.txt",
+        "publisherAuthentication": "github-attestation"
+      },
+      "versionCommand": "conftest --version",
+      "versionPattern": "0\\.71\\.1",
+      "artifacts": {
+        "amd64": {
+          "url": "https://github.com/open-policy-agent/conftest/releases/download/v0.71.1/conftest_0.71.1_Linux_x86_64.tar.gz",
+          "filename": "conftest_0.71.1_Linux_x86_64.tar.gz",
+          "sha256": "c3f6b2a753bd56e377a1e51a95ae3e057f926f2e9139f7d5b5dfbbaf810f7985",
+          "binPath": "conftest"
+        },
+        "arm64": {
+          "url": "https://github.com/open-policy-agent/conftest/releases/download/v0.71.1/conftest_0.71.1_Linux_arm64.tar.gz",
+          "filename": "conftest_0.71.1_Linux_arm64.tar.gz",
+          "sha256": "218c682e110ae7e826dc14a746a6f9b43eb782643dbe730b771fd305634e3f47",
+          "binPath": "conftest"
+        }
+      }
+    }
+  ]
+}

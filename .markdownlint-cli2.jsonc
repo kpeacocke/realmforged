@@ -1,0 +1,14 @@
+{
+  // Markdownlint configuration for markdownlint-cli2.
+  "config": {
+    "default": true,
+    // Project documentation favours short lines but permits long
+    // URLs, tables and code blocks.
+    "MD013": {
+      "line_length": 120,
+      "code_blocks": false,
+      "tables": false,
+    },
+  },
+  "ignores": ["node_modules/**", "LICENSE"],
+}

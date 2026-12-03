@@ -1,0 +1,339 @@
+---
+# Realmforged CI: security and validation workflow.
+#
+# Security architecture:
+# - GitHub-hosted standard runners only (amd64: ubuntu-24.04,
+#   arm64: ubuntu-24.04-arm).
+# - Untrusted contributions are validated with pull_request;
+#   pull_request_target is prohibited by policy.
+# - Every external action is pinned to a full immutable commit SHA.
+# - Credential persistence is disabled on every checkout.
+# - The aggregate ci-result job fails when any mandatory job fails, is
+#   cancelled, or is skipped unexpectedly, so branch protection needs
+#   only the stable check name "CI result".
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint-shell:
+    name: ShellCheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: ShellCheck all tracked shell scripts
+        run: git ls-files '*.sh' | xargs --no-run-if-empty shellcheck
+
+  lint-actions:
+    name: actionlint and zizmor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install lockfile validation dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-jsonschema
+      - name: Install pinned actionlint and zizmor
+        run: |
+          bash .devcontainer/scripts/install-toolchain.sh \
+            --only actionlint,zizmor --prefix "$HOME/.toolchain"
+          echo "$HOME/.toolchain/bin" >> "$GITHUB_PATH"
+      - name: actionlint
+        run: actionlint
+      - name: zizmor
+        run: zizmor --no-progress --no-online-audits .github/workflows/
+
+  lint-config:
+    name: YAML, Markdown and formatting
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install yamllint and lockfile validation dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            yamllint python3-jsonschema
+      - name: yamllint
+        run: yamllint --strict .
+      - name: Install pinned Node.js and pnpm
+        run: |
+          bash .devcontainer/scripts/install-toolchain.sh \
+            --only node,pnpm --prefix "$HOME/.toolchain"
+          echo "$HOME/.toolchain/bin" >> "$GITHUB_PATH"
+      - name: Install locked lint dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: markdownlint
+        run: pnpm exec markdownlint-cli2 "**/*.md"
+      - name: prettier check
+        run: pnpm exec prettier --check .
+
+  policy:
+    name: Policy validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install lockfile validation dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-jsonschema
+      - name: Install pinned conftest
+        run: |
+          bash .devcontainer/scripts/install-toolchain.sh \
+            --only conftest --prefix "$HOME/.toolchain"
+          echo "$HOME/.toolchain/bin" >> "$GITHUB_PATH"
+      - name: Workflow policies
+        run: >
+          conftest test --policy security/policies/rego/workflows
+          .github/workflows/
+      - name: Dev Container policies
+        run: >
+          conftest test --policy security/policies/rego/devcontainer
+          .devcontainer/devcontainer.json
+      - name: Dockerfile policies
+        run: >
+          conftest test --policy security/policies/rego/dockerfile
+          --parser dockerfile .devcontainer/Dockerfile
+
+  toolchain-verify:
+    name: Toolchain integrity (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install lockfile validation dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-jsonschema
+      - name: Base image digest consistency
+        run: |
+          lock_digest=$(jq -r '.baseImage.digest' .devcontainer/toolchain.lock.json)
+          if ! grep -q "ARG BASE_IMAGE=docker.io/library/debian@${lock_digest}" \
+            .devcontainer/Dockerfile; then
+            echo "Dockerfile base image digest does not match toolchain.lock.json"
+            exit 1
+          fi
+      - name: Verify and install complete toolchain from lockfile
+        run: |
+          bash .devcontainer/scripts/install-toolchain.sh \
+            --prefix "$HOME/.toolchain"
+      - name: Script test suites
+        run: |
+          export PATH="$HOME/.toolchain/bin:$PATH"
+          bash .devcontainer/scripts/tests/test-install-toolchain.sh
+          bash .devcontainer/scripts/tests/test-verify-environment.sh
+
+  devcontainer-build:
+    name: Dev Container build (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build development image
+        run: |
+          docker build \
+            --pull \
+            --tag realmforged-dev:ci \
+            --file .devcontainer/Dockerfile \
+            .devcontainer
+      - name: Verify hardened environment inside image
+        run: |
+          docker run --rm \
+            --cap-drop=ALL \
+            --security-opt no-new-privileges:true \
+            --pids-limit 512 \
+            --volume "$PWD/.devcontainer/scripts:/opt/ci-scripts:ro" \
+            realmforged-dev:ci \
+            bash /opt/ci-scripts/verify-environment.sh
+      - name: Run script tests inside image
+        run: |
+          docker run --rm \
+            --cap-drop=ALL \
+            --security-opt no-new-privileges:true \
+            --pids-limit 512 \
+            --volume "$PWD/.devcontainer:/opt/devcontainer:ro" \
+            realmforged-dev:ci \
+            bash -c 'bash /opt/devcontainer/scripts/tests/test-install-toolchain.sh &&
+                     bash /opt/devcontainer/scripts/tests/test-verify-environment.sh'
+      - name: Install lockfile validation dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-jsonschema
+      - name: Install pinned trivy and syft
+        run: |
+          bash .devcontainer/scripts/install-toolchain.sh \
+            --only trivy,syft --prefix "$HOME/.toolchain"
+          echo "$HOME/.toolchain/bin" >> "$GITHUB_PATH"
+      - name: Vulnerability scan of development image
+        run: |
+          trivy image \
+            --exit-code 1 \
+            --severity CRITICAL,HIGH \
+            --ignore-unfixed \
+            realmforged-dev:ci
+      - name: Generate SPDX SBOM for development image
+        env:
+          MATRIX_ARCH: ${{ matrix.arch }}
+        run: |
+          syft "realmforged-dev:ci" \
+            -o spdx-json="sbom-devcontainer-${MATRIX_ARCH}.spdx.json"
+      - name: Upload SBOM artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-devcontainer-${{ matrix.arch }}
+          path: sbom-devcontainer-${{ matrix.arch }}.spdx.json
+          retention-days: 30
+
+  secret-scan:
+    name: Gitleaks secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install lockfile validation dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-jsonschema
+      - name: Install pinned gitleaks
+        run: |
+          bash .devcontainer/scripts/install-toolchain.sh \
+            --only gitleaks --prefix "$HOME/.toolchain"
+          echo "$HOME/.toolchain/bin" >> "$GITHUB_PATH"
+      - name: Scan full history for secrets
+        run: gitleaks git --no-banner --redact .
+
+  vulnerability-scan:
+    name: OSV dependency scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install lockfile validation dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-jsonschema
+      - name: Install pinned osv-scanner
+        run: |
+          bash .devcontainer/scripts/install-toolchain.sh \
+            --only osv-scanner --prefix "$HOME/.toolchain"
+          echo "$HOME/.toolchain/bin" >> "$GITHUB_PATH"
+      - name: Scan dependency manifests
+        run: osv-scanner scan source --recursive .
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low
+
+  ci-result:
+    name: CI result
+    needs:
+      - lint-shell
+      - lint-actions
+      - lint-config
+      - policy
+      - toolchain-verify
+      - devcontainer-build
+      - secret-scan
+      - vulnerability-scan
+      - dependency-review
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every mandatory job to succeed
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          failed=0
+          while IFS=$'\t' read -r job result; do
+            if [ "$job" = "dependency-review" ] && \
+               [ "$EVENT_NAME" != "pull_request" ] && \
+               [ "$result" = "skipped" ]; then
+              echo "$job: skipped (not a pull request) - allowed"
+              continue
+            fi
+            if [ "$result" != "success" ]; then
+              echo "$job: $result - NOT acceptable"
+              failed=1
+            else
+              echo "$job: success"
+            fi
+          done < <(printf '%s' "$NEEDS_JSON" |
+            jq -r 'to_entries[] | [.key, .value.result] | @tsv')
+          exit "$failed"
