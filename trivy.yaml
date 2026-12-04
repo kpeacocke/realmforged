@@ -1,0 +1,8 @@
+---
+db:
+  repository:
+    - ghcr.io/aquasecurity/trivy-db:2
+    - public.ecr.aws/aquasecurity/trivy-db:2
+scan:
+  disable-telemetry: true
+timeout: 15m
