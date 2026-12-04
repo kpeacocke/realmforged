@@ -1,2 +1,10 @@
+# Build context allowlist: only files required by the image build are
+# sent to the Docker daemon. Last matching rule wins per path.
 **
 !Dockerfile
+!toolchain.lock.json
+!toolchain.schema.json
+!scripts/
+scripts/verify-environment.sh
+scripts/update-toolchain.sh
+scripts/tests/

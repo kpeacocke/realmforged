@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/kpeacocke/realmforged/.devcontainer/toolchain.schema.json",
+  "title": "Realmforged toolchain lockfile",
+  "description": "Source of truth for independently downloaded development tools. Every artifact is pinned to an exact version and an architecture-specific SHA-256 digest. See security/policies/software-sourcing.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "metadata", "baseImage", "tools"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["updated", "policy"],
+      "properties": {
+        "updated": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Date the lockfile content was last resolved against upstream sources."
+        },
+        "policy": {
+          "type": "string",
+          "description": "Repository path of the governing software sourcing policy."
+        },
+        "notes": { "type": "string" }
+      }
+    },
+    "baseImage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference", "digest", "description"],
+      "properties": {
+        "reference": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9./_-]*$"
+        },
+        "digest": { "$ref": "#/$defs/sha256Digest" },
+        "description": { "type": "string" }
+      }
+    },
+    "tools": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/tool" }
+    }
+  },
+  "$defs": {
+    "sha256Digest": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "sha256Hex": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "httpsUrl": {
+      "type": "string",
+      "pattern": "^https://[A-Za-z0-9._/%+-]+$"
+    },
+    "relativePath": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._/+-]*$",
+      "description": "Relative path that must not contain traversal sequences.",
+      "not": { "pattern": "(^|/)\\.\\.(/|$)" }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["url", "filename", "sha256"],
+      "properties": {
+        "url": { "$ref": "#/$defs/httpsUrl" },
+        "filename": { "$ref": "#/$defs/relativePath" },
+        "sha256": { "$ref": "#/$defs/sha256Hex" },
+        "binPath": {
+          "$ref": "#/$defs/relativePath",
+          "description": "Path of the executable inside the archive. Required for tarball-bin installs."
+        }
+      }
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "displayName",
+        "version",
+        "source",
+        "license",
+        "install",
+        "verification",
+        "versionCommand",
+        "versionPattern",
+        "artifacts"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+        },
+        "displayName": { "type": "string" },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "origin"],
+          "properties": {
+            "type": {
+              "enum": ["github-release", "upstream-dist"]
+            },
+            "origin": {
+              "type": "string",
+              "description": "GitHub owner/repo for github-release, or the canonical distribution URL for upstream-dist."
+            },
+            "tag": { "type": "string" }
+          }
+        },
+        "license": { "type": "string" },
+        "install": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method"],
+          "properties": {
+            "method": {
+              "enum": ["binary", "tarball-bin", "tarball-tree"],
+              "description": "binary: artifact is the executable. tarball-bin: extract binPath from archive. tarball-tree: extract whole archive under lib/ and create symlinks."
+            },
+            "stripComponents": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "treeDir": {
+              "$ref": "#/$defs/relativePath",
+              "description": "Directory under <prefix>/lib receiving the extracted tree. Required for tarball-tree."
+            },
+            "symlinks": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["link", "target"],
+                "properties": {
+                  "link": { "$ref": "#/$defs/relativePath" },
+                  "target": { "$ref": "#/$defs/relativePath" }
+                }
+              },
+              "description": "Symlinks created relative to the install prefix. Required for tarball-tree."
+            }
+          },
+          "allOf": [
+            {
+              "if": { "properties": { "method": { "const": "tarball-tree" } } },
+              "then": {
+                "properties": {
+                  "method": true,
+                  "treeDir": true,
+                  "symlinks": true
+                },
+                "required": ["method", "treeDir", "symlinks"]
+              }
+            }
+          ]
+        },
+        "verification": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["checksumSource", "publisherAuthentication"],
+          "properties": {
+            "checksumSource": {
+              "enum": ["upstream-checksum-file", "maintainer-recorded"],
+              "description": "upstream-checksum-file: digests copied from a checksum manifest published by the upstream project. maintainer-recorded: upstream publishes no checksum manifest; digests were computed by the maintainer from artifacts fetched over TLS from the official source and cross-checked against provenance attestations where available."
+            },
+            "checksumFile": { "$ref": "#/$defs/httpsUrl" },
+            "publisherAuthentication": {
+              "enum": [
+                "gpg-signed-checksums",
+                "sigstore-bundle",
+                "github-attestation",
+                "slsa-provenance",
+                "none"
+              ],
+              "description": "Strongest cryptographic publisher authentication available for the artifact, verified when the lockfile is updated. Checksum pinning alone provides integrity, not publisher authentication."
+            },
+            "notes": { "type": "string" }
+          }
+        },
+        "versionCommand": {
+          "type": "string",
+          "description": "Command executed after installation to confirm the installed version."
+        },
+        "versionPattern": {
+          "type": "string",
+          "description": "Extended regular expression that the versionCommand output must match."
+        },
+        "artifacts": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 2,
+          "required": ["amd64", "arm64"],
+          "properties": {
+            "amd64": { "$ref": "#/$defs/artifact" },
+            "arm64": { "$ref": "#/$defs/artifact" }
+          }
+        }
+      }
+    }
+  }
+}

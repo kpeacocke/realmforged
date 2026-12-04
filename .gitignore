@@ -27,6 +27,10 @@ coverage/
 playwright-report/
 test-results/
 
+# Toolchain update proposals (review artefacts, never auto-committed)
+.devcontainer/toolchain.lock.proposed.json
+.devcontainer/toolchain-update-report.txt
+
 # Private data
 .local/
 private/
