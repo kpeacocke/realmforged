@@ -58,6 +58,20 @@ info() {
     printf '[INFO] %s\n' "$1"
 }
 
+IS_CI=0
+if [[ "${GITHUB_ACTIONS:-false}" == "true" || \
+    ( -n "${CI:-}" && "${CI:-}" != "false" && "${CI:-}" != "0" ) ]]; then
+    IS_CI=1
+fi
+
+credential_warning() {
+    if [[ "$IS_CI" -eq 1 ]]; then
+        fail "$1; CI baseline requires an unauthenticated environment"
+    else
+        warn "$1"
+    fi
+}
+
 echo "======================================"
 echo " Realmforged Environment Verification"
 echo "======================================"
@@ -155,11 +169,17 @@ fi
 # --- Credential exposure -----------------------------------------------------
 
 token_vars=""
+github_token_vars=""
 for var in GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN \
     NPM_TOKEN NODE_AUTH_TOKEN AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY \
     AZURE_CLIENT_SECRET GOOGLE_APPLICATION_CREDENTIALS; do
     if [[ -n "${!var:-}" ]]; then
         token_vars="$token_vars $var"
+        case "$var" in
+        GH_TOKEN | GITHUB_TOKEN | GH_ENTERPRISE_TOKEN | GITHUB_ENTERPRISE_TOKEN)
+            github_token_vars="$github_token_vars $var"
+            ;;
+        esac
     fi
 done
 if [[ -z "$token_vars" ]]; then
@@ -185,11 +205,57 @@ fi
 # --- Git configuration -------------------------------------------------------
 
 if command -v git >/dev/null 2>&1; then
-    helpers=$(git config --get-all credential.helper 2>/dev/null)
-    if [[ -n "$helpers" ]]; then
-        warn "Git credential helper configured: review required"
+    # Preserve NUL-delimited values and the probe exit status, including empty resets.
+    mapfile -d '' -t helper_entries < <(
+        git config --null --get-regexp '^credential(\..*)?\.helper$' 2>/dev/null
+        printf '%s\0' "$?"
+    )
+    helper_rc="${helper_entries[-1]}"
+    unset 'helper_entries[-1]'
+    if [[ "$helper_rc" != "0" && "$helper_rc" != "1" ]]; then
+        credential_warning "Could not inspect Git credential helpers (inspection failure)"
     else
-        pass "No Git credential helper configured"
+        declare -A helper_contexts=([credential.helper]=1)
+        for entry in "${helper_entries[@]}"; do
+            helper_contexts["${entry%%$'\n'*}"]=1
+        done
+        active_helpers=0
+        persistent_helpers=0
+        for context in "${!helper_contexts[@]}"; do
+            context_active=0
+            context_persistent=0
+            for entry in "${helper_entries[@]}"; do
+                key="${entry%%$'\n'*}"
+                [[ "$key" == "credential.helper" || "$key" == "$context" ]] || continue
+                helper="${entry#*$'\n'}"
+                if [[ -z "$helper" ]]; then
+                    context_active=0
+                    context_persistent=0
+                else
+                    context_active=1
+                    case "$helper" in
+                    store | store\ * | */git-credential-store | */git-credential-store\ *)
+                        context_persistent=1
+                        ;;
+                    esac
+                fi
+            done
+            active_helpers=$((active_helpers + context_active))
+            persistent_helpers=$((persistent_helpers + context_persistent))
+        done
+        if [[ "$active_helpers" -gt 0 ]]; then
+            credential_warning "Active Git credential helper: credential sharing is possible; credential scope cannot be independently verified"
+            if [[ "$persistent_helpers" -gt 0 ]]; then
+                credential_warning "Git plaintext credential store is active (persistent credentials)"
+            fi
+        elif [[ "${#helper_entries[@]}" -gt 0 ]]; then
+            pass "Configured Git credential helpers are inactive after empty resets"
+        else
+            pass "No Git credential helper configured"
+        fi
+        if [[ "${#helper_contexts[@]}" -gt 1 ]]; then
+            info "URL-specific Git helper entries inspected; overlapping URL-pattern applicability cannot be independently verified"
+        fi
     fi
 
     git_user=$(git config --get user.name 2>/dev/null)
@@ -210,19 +276,80 @@ else
     fail "git missing"
 fi
 
+host_credential_services=""
+for var in GIT_ASKPASS SSH_ASKPASS VSCODE_GIT_IPC_HANDLE REMOTE_CONTAINERS_IPC; do
+    if [[ -n "${!var:-}" ]]; then
+        host_credential_services="$host_credential_services $var"
+    fi
+done
+if [[ -n "$host_credential_services" ]]; then
+    credential_warning "Potentially accessible host credential services:$host_credential_services (availability and scope require independent review)"
+fi
+
 # --- GitHub CLI authentication ----------------------------------------------
 
 if command -v gh >/dev/null 2>&1; then
-    if gh auth status >/dev/null 2>&1; then
-        warn "GitHub CLI authenticated: verify the token is repository-scoped"
+    if [[ -n "$github_token_vars" ]]; then
+        info "GitHub CLI token environment variables detected:$github_token_vars; authentication not probed and interactive OAuth not assumed"
     else
-        pass "GitHub CLI not authenticated"
+        # The pinned gh omits tokens from JSON unless --show-token is requested.
+        # Select only non-secret metadata; never refresh credentials during verification.
+        gh_status=$(GH_DEBUG='' gh auth status --no-refresh --json hosts \
+            --jq '[.hosts[][] | {state, tokenSource, scopes, refreshable}]' 2>/dev/null)
+        gh_rc=$?
+        if [[ "$gh_rc" -ne 0 ]] || ! jq -e '
+        type == "array" and all(.[];
+            (.state | type == "string") and
+            (.tokenSource | type == "string") and
+            (.scopes == null or (.scopes | type == "string")) and
+            (.refreshable == null or (.refreshable | type == "boolean")))
+        ' >/dev/null 2>&1 <<<"$gh_status"; then
+            credential_warning "GitHub CLI authentication could not be inspected; not evidence of an unauthenticated environment (inspection failure)"
+        elif [[ "$(jq 'length' <<<"$gh_status")" -eq 0 ]]; then
+            pass "GitHub CLI not authenticated"
+        else
+            if [[ "$IS_CI" -eq 1 ]]; then
+                fail "GitHub CLI credentials configured; CI baseline requires an unauthenticated environment"
+            fi
+            if jq -e 'any(.[]; .state == "success")' >/dev/null <<<"$gh_status"; then
+                info "GitHub CLI authenticated"
+            fi
+            if jq -e 'any(.[]; .state != "success")' >/dev/null <<<"$gh_status"; then
+                warn "GitHub CLI credentials configured but authentication could not be verified (invalid, expired or unavailable)"
+            fi
+            if jq -e 'any(.[]; .tokenSource | endswith("_TOKEN"))' >/dev/null <<<"$gh_status"; then
+                fail "GitHub CLI uses an explicit token environment variable"
+            fi
+            if jq -e 'any(.[]; .refreshable == true)' >/dev/null <<<"$gh_status"; then
+                info "GitHub CLI reports refreshable OAuth authentication; interactive login and human approval cannot be independently verified"
+            else
+                info "GitHub CLI authentication method cannot be independently verified as interactive OAuth"
+            fi
+            if jq -e 'any(.[]; .tokenSource | endswith("hosts.yml"))' >/dev/null <<<"$gh_status"; then
+                warn "GitHub CLI credentials persist in a plaintext configuration file"
+            fi
+            if jq -e 'any(.[]; .tokenSource | endswith("_TOKEN") | not)' >/dev/null <<<"$gh_status"; then
+                warn "GitHub CLI stored credentials remain accessible; persistence and expiry require independent review"
+            fi
+            if jq -e 'any(.[]; (.scopes // "") | split(",") |
+            any(.[]; gsub("^\\s+|\\s+$"; "") |
+                test("^(repo|public_repo|workflow|admin|write|delete|user|gist|project|codespace)([:_]|$)")))' \
+                >/dev/null <<<"$gh_status"; then
+                warn "GitHub CLI reports broad account or write scopes; human review required"
+            fi
+            warn "GitHub CLI credential scope cannot be independently verified as repository-limited; privileged operations require human approval"
+        fi
     fi
+else
+    credential_warning "GitHub CLI unavailable: authentication cannot be inspected (inspection failure)"
 fi
 
 # --- SSH agent ---------------------------------------------------------------
 
 if [[ -n "${SSH_AUTH_SOCK:-}" && -S "${SSH_AUTH_SOCK:-}" ]]; then
+    if [[ "$IS_CI" -eq 1 ]]; then
+        fail "SSH agent exposed; CI baseline requires an unauthenticated environment"
+    fi
     info "SSH agent socket available (privileged resource: signing and authentication requests are possible from this environment)"
     if ssh-add -l >/dev/null 2>&1; then
         info "SSH agent reports identities"
