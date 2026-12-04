@@ -49,6 +49,7 @@ lint-shell:
     git ls-files '*.sh' | xargs --no-run-if-empty shellcheck
 
 lint-workflows:
+    bash .devcontainer/scripts/verify-scanner-config.sh
     actionlint
     zizmor --no-progress .github/workflows/
 

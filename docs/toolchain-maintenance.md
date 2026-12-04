@@ -80,6 +80,12 @@ acquire a usable database. Both scans fail on HIGH or
 CRITICAL findings, including unfixed vulnerabilities.
 Anonymous Trivy telemetry is disabled.
 
+Local workflow linting (`just lint-workflows`) and CI
+also verify that `trivy.yaml` exists both in the working
+tree and as a file in the current Git commit (`HEAD`).
+An untracked or merely staged configuration does not
+satisfy this check.
+
 ## Building the image
 
 Docker is intentionally unavailable inside the
